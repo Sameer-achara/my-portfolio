@@ -10,8 +10,8 @@
     
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        :root { --primary: #F43F5E; --primary-dark: #BE123C; --secondary: #0F172A; --tertiary: #1E293B; --text: #E2E8F0; --text-secondary: #CBD5E1; --accent: #06B6D4; --success: #10B981; }
-        body.dark-mode { --primary: #38BDF8; --primary-dark: #0E7490; --secondary: #F8FAFC; --tertiary: #F1F5F9; --text: #0F172A; --text-secondary: #475569; --accent: #EC4899; }
+        :root { --primary: #F43F5E; --primary-dark: #BE123C; --secondary: #0F172A; --tertiary: #1E293B; --text: #E2E8F0; --text-secondary: #CBD5E1; --accent: #06B6D4; --success: #10B981; --orb-opacity: 0.6; --aurora-opacity: 0.55; }
+        body.dark-mode { --primary: #38BDF8; --primary-dark: #0E7490; --secondary: #F8FAFC; --tertiary: #F1F5F9; --text: #0F172A; --text-secondary: #475569; --accent: #EC4899; --orb-opacity: 0.4; --aurora-opacity: 0.35; }
 
         html { scroll-behavior: smooth; }
         body {
@@ -30,15 +30,61 @@
         .cursor-grow { width: 40px; height: 40px; background-color: rgba(244, 63, 94, 0.3); }
         body.dark-mode .cursor-grow { background-color: rgba(56, 189, 248, 0.3); }
 
-        .bg-container { position: fixed; inset: 0; z-index: -2; }
-        .gradient-blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.12; transition: transform 0.3s ease-out; }
-        .blob-1 { width: 500px; height: 500px; background: radial-gradient(circle, var(--primary), transparent); top: -100px; left: -100px; animation: float 30s infinite ease-in-out; }
-        .blob-2 { width: 400px; height: 400px; background: radial-gradient(circle, var(--accent), transparent); bottom: 100px; right: -100px; animation: float 35s infinite ease-in-out reverse; }
-        .blob-3 { width: 350px; height: 350px; background: radial-gradient(circle, #8B5CF6, transparent); top: 50%; left: 50%; animation: float 25s infinite ease-in-out; }
-        @keyframes float { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(40px, -60px) rotate(90deg); } 50% { transform: translate(-30px, 50px) rotate(180deg); } 75% { transform: translate(50px, -40px) rotate(270deg); } }
+        /* ===== ANIMATED BACKGROUND: AURORA + FLOATING GRADIENT ORBS ===== */
+        /* Layer order (back to front): .bg-container (-3) < .grid-bg (-2) < #particleCanvas (-1) < page content */
+        .bg-container { position: fixed; inset: 0; z-index: -3; overflow: hidden; pointer-events: none; contain: layout paint; }
+
+        /* Aurora ribbons: soft-edged gradient bands that drift and breathe (transform/opacity only = GPU friendly) */
+        .aurora {
+            position: absolute; left: -25%; width: 150%; height: 55vh;
+            opacity: var(--aurora-opacity);
+            -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, transparent 100%);
+            mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, transparent 100%);
+            will-change: transform;
+            backface-visibility: hidden;
+        }
+        .aurora-1 {
+            top: 2%;
+            background: linear-gradient(90deg, rgba(56,189,248,0) 0%, rgba(56,189,248,0.75) 25%, rgba(139,92,246,0.75) 55%, rgba(6,182,212,0.7) 80%, rgba(6,182,212,0) 100%);
+            animation: auroraDriftA 24s ease-in-out infinite alternate;
+        }
+        .aurora-2 {
+            bottom: 2%;
+            background: linear-gradient(90deg, rgba(6,182,212,0) 0%, rgba(139,92,246,0.7) 30%, rgba(56,189,248,0.7) 60%, rgba(139,92,246,0.6) 85%, rgba(139,92,246,0) 100%);
+            animation: auroraDriftB 30s ease-in-out infinite alternate;
+        }
+        @keyframes auroraDriftA {
+            0%   { transform: translate3d(-6%, 0, 0) rotate(-8deg) scaleY(1); }
+            50%  { transform: translate3d(6%, 10%, 0) rotate(-4deg) scaleY(1.3); }
+            100% { transform: translate3d(-3%, -5%, 0) rotate(-10deg) scaleY(0.9); }
+        }
+        @keyframes auroraDriftB {
+            0%   { transform: translate3d(6%, 0, 0) rotate(6deg) scaleY(1.1); }
+            50%  { transform: translate3d(-6%, -8%, 0) rotate(3deg) scaleY(0.85); }
+            100% { transform: translate3d(4%, 5%, 0) rotate(8deg) scaleY(1.25); }
+        }
+
+        /* Floating orbs: radial gradients fade to transparent on their own, so no expensive blur() filter is needed */
+        .gradient-blob {
+            position: absolute; border-radius: 50%;
+            width: clamp(260px, 42vw, 580px); aspect-ratio: 1 / 1;
+            opacity: var(--orb-opacity);
+            will-change: transform;
+            backface-visibility: hidden;
+        }
+        .blob-1 { top: -8%;  left: -8%;  background: radial-gradient(circle at 50% 50%, rgba(56,189,248,0.85), rgba(56,189,248,0) 68%);  animation: orbFloat1 32s infinite ease-in-out; }
+        .blob-2 { bottom: -6%; right: -8%; background: radial-gradient(circle at 50% 50%, rgba(139,92,246,0.85), rgba(139,92,246,0) 68%); animation: orbFloat2 38s infinite ease-in-out; }
+        .blob-3 { top: 35%; left: 35%;  background: radial-gradient(circle at 50% 50%, rgba(6,182,212,0.8), rgba(6,182,212,0) 68%);    animation: orbFloat3 28s infinite ease-in-out; }
+        .blob-4 { top: 55%; left: -10%; width: clamp(220px, 32vw, 440px); background: radial-gradient(circle at 50% 50%, rgba(99,102,241,0.8), rgba(99,102,241,0) 68%); animation: orbFloat4 42s infinite ease-in-out; }
+        .blob-5 { top: -5%; right: 5%;  width: clamp(200px, 28vw, 380px); background: radial-gradient(circle at 50% 50%, rgba(168,85,247,0.75), rgba(168,85,247,0) 68%); animation: orbFloat5 36s infinite ease-in-out; }
+        @keyframes orbFloat1 { 0%, 100% { transform: translate3d(0, 0, 0); } 33% { transform: translate3d(35vw, 18vh, 0); } 66% { transform: translate3d(12vw, 45vh, 0); } }
+        @keyframes orbFloat2 { 0%, 100% { transform: translate3d(0, 0, 0); } 33% { transform: translate3d(-30vw, -20vh, 0); } 66% { transform: translate3d(-10vw, -45vh, 0); } }
+        @keyframes orbFloat3 { 0%, 100% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(-25vw, -20vh, 0); } 50% { transform: translate3d(15vw, -10vh, 0); } 75% { transform: translate3d(20vw, 25vh, 0); } }
+        @keyframes orbFloat4 { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(60vw, -25vh, 0); } }
+        @keyframes orbFloat5 { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(-45vw, 40vh, 0); } }
         @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 
-        .grid-bg { position: fixed; inset: 0; background-image: linear-gradient(rgba(244, 63, 94, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(244, 63, 94, 0.03) 1px, transparent 1px); background-size: 60px 60px; z-index: -1; }
+        .grid-bg { position: fixed; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(244, 63, 94, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(244, 63, 94, 0.03) 1px, transparent 1px); background-size: 60px 60px; z-index: -2; }
         body.dark-mode .grid-bg { background-image: linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px); }
         /* Futuristic Particle Background */
 #particleCanvas {
@@ -57,8 +103,26 @@ body.dark-mode #particleCanvas {
 
 /* Accessibility: Reduce motion when requested */
 @media (prefers-reduced-motion: reduce) {
-    .gradient-blob {
+    .gradient-blob,
+    .aurora {
         animation: none !important;
+    }
+}
+
+/* Mobile: lighter background (fewer layers, smaller orbs) */
+@media (max-width: 768px) {
+    .blob-4,
+    .blob-5,
+    .aurora-2 {
+        display: none;
+    }
+
+    .aurora-1 {
+        height: 40vh;
+    }
+
+    .gradient-blob {
+        width: clamp(220px, 70vw, 360px);
     }
 }
 
@@ -128,7 +192,8 @@ body.dark-mode #particleCanvas {
         .section-title { font-size: 3.5rem; font-weight: 900; margin-bottom: 4rem; position: relative; display: inline-block; text-align: center; width: 100%; }
         .section-title::after { content: ''; position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); width: 100px; height: 5px; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 3px; }
         #about { background: linear-gradient(135deg, rgba(244, 63, 94, 0.05), rgba(6, 182, 212, 0.05)); }
-        body.dark-mode #about { background: var(--tertiary); }
+        /* Was a solid colour (var(--tertiary)) which fully hid the animated background in this section; now translucent */
+        body.dark-mode #about { background: rgba(241, 245, 249, 0.6); }
         .about-content { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; margin-top: 3rem; }
         .about-text p { font-size: 1.1rem; color: var(--text-secondary); line-height: 2; margin-bottom: 1.5rem; }
 
@@ -814,10 +879,15 @@ body.dark-mode #particleCanvas {
 </head>
 <body>
     <div class="cursor"></div>
-    <div class="bg-container">
+    <!-- Animated background: aurora ribbons + floating gradient orbs (fixed, behind all content) -->
+    <div class="bg-container" aria-hidden="true">
+        <div class="aurora aurora-1"></div>
+        <div class="aurora aurora-2"></div>
         <div class="gradient-blob blob-1"></div>
         <div class="gradient-blob blob-2"></div>
         <div class="gradient-blob blob-3"></div>
+        <div class="gradient-blob blob-4"></div>
+        <div class="gradient-blob blob-5"></div>
     </div>
     <div class="grid-bg"></div>
     <canvas id="particleCanvas" aria-hidden="true"></canvas>
@@ -835,7 +905,7 @@ body.dark-mode #particleCanvas {
             </ul>
             <div class="nav-right">
                
-                <a href="Sameer_Achara_Resume_updated.pdf" class="nav-resume-btn" download title="Download Resume">
+                <a href="Sam_Achara_Resume_Updated.docx.pdf" class="nav-resume-btn" download title="Download Resume">
                     <i class="fas fa-download"></i> Resume
                 </a>
                 <button class="theme-toggle" id="themeToggle" title="Toggle Theme">🌙</button>
@@ -861,7 +931,7 @@ body.dark-mode #particleCanvas {
                 <a href="https://www.linkedin.com/in/sameer-achara-9a894b3ba/" target="_blank" class="social-link" title="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
                 <a href="https://x.com/Same60336" target="_blank" class="social-link" title="X"><i class="fab fa-twitter"></i></a>
                 <!-- Replace href="#" with your actual resume PDF link -->
-                <a href="Sameer_Achara_Resume_updated.pdf" class="resume-download-link" target="_blank" title="Download Resume">
+                <a href="Sam_Achara_Resume_Updated.docx.pdf" class="resume-download-link" target="_blank" title="Download Resume">
                     <i class="fas fa-file-alt"></i> Resume
                 </a>
             </div>
@@ -1032,7 +1102,7 @@ body.dark-mode #particleCanvas {
             <div class="hero-image" data-aos="fade-left" data-aos-delay="400">
                  <div class="profile-frame" style="width: 300px; height: 350px;">
                     <div class="profile-innerr" style="font-size: 80px;">
-                        <img src="https://raw.githubusercontent.com/Sameer-achara/my-portfolio/main/Gemini_Generated_Image_w60a06w60a06w60a.png" 
+                        <img src="https://github.com/Sameer-achara/my-portfolio/blob/main/Professional%20Portrait%20in%20Warm%20Tones%20(1).png" 
      style="width:100%; height:100%; object-fit:cover; border-radius:20px;">
                     </div>
                 </div>
@@ -1181,14 +1251,14 @@ body.dark-mode #particleCanvas {
             </div>
 
             <div class="project-actions">
-                <a href="YOUR_IPL_WINNER_GITHUB_LINK"
+                <a href="https://github.com/Sameer-achara/ipl-match-predictor"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
                     <i class="fab fa-github"></i> GitHub
                 </a>
 
-                <a href="YOUR_IPL_WINNER_LIVE_DEMO_LINK"
+                <a href="https://e-commer-vgld6cebn4e86qkldvtrqq.streamlit.app/"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1218,14 +1288,14 @@ body.dark-mode #particleCanvas {
             </div>
 
             <div class="project-actions">
-                <a href="YOUR_CALORIES_GITHUB_LINK"
+                <a href="https://github.com/Sameer-achara/calorie-burn-predictor"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
                     <i class="fab fa-github"></i> GitHub
                 </a>
 
-                <a href="YOUR_CALORIES_LIVE_DEMO_LINK"
+                <a href="https://calorie-burn-predictor-arpdmttfuz3uegabf7hru6.streamlit.app/"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1263,7 +1333,7 @@ body.dark-mode #particleCanvas {
                     <i class="fab fa-github"></i> GitHub
                 </a>
 
-                <a href="YOUR_WEATHER_LIVE_DEMO_LINK"
+                <a href="https://e-comme-kappf9sg369ditv4dr9dsfh.streamlit.app/"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1301,7 +1371,7 @@ body.dark-mode #particleCanvas {
                     <i class="fab fa-github"></i> GitHub
                 </a>
 
-                <a href="YOUR_IPL_BATTING_LIVE_DEMO_LINK"
+                <a href="https://ipl-2025-batting-statistics-dashboard-5zvckqsnjzc62ditfpqwer.streamlit.app/"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1391,14 +1461,14 @@ body.dark-mode #particleCanvas {
             </div>
 
             <div class="project-actions">
-                <a href="YOUR_EMPLOYEE_ANALYSIS_GITHUB_LINK"
+                <a href="https://github.com/Sameer-achara/Employee-Performance-Analysis"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
                     <i class="fab fa-github"></i> GitHub
                 </a>
 
-                <a href="YOUR_EMPLOYEE_ANALYSIS_LIVE_DEMO_LINK"
+                <a href="https://numpy-app-plotlyexpressapporbuiltaspartofmyinternshipprojecton.streamlit.app/"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1429,7 +1499,7 @@ body.dark-mode #particleCanvas {
             </div>
 
             <div class="project-actions">
-                <a href="YOUR_CUSTOMER_ANALYSIS_GITHUB_LINK"
+                <a href="https://github.com/Sameer-achara/Customer-Purchase-Behaviour-Analysis-System"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1460,7 +1530,7 @@ body.dark-mode #particleCanvas {
             </div>
 
             <div class="project-actions">
-                <a href="YOUR_ECOMMERCE_GITHUB_LINK"
+                <a href="https://github.com/Sameer-achara/E-commerse"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1490,14 +1560,14 @@ body.dark-mode #particleCanvas {
             </div>
 
             <div class="project-actions">
-                <a href="YOUR_CURRENCY_CONVERTER_GITHUB_LINK"
+                <a href="https://github.com/Sameer-achara/currency_converter_python_api"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
                     <i class="fab fa-github"></i> GitHub
                 </a>
 
-                <a href="YOUR_CURRENCY_CONVERTER_LIVE_DEMO_LINK"
+                <a href="https://e-commer-8vxnmpnyyoncqsj9q3jzvk.streamlit.app/"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="btn-ghost btn-ghost-primary">
@@ -1671,7 +1741,7 @@ body.dark-mode #particleCanvas {
         <div style="margin-top:1rem; display:flex; justify-content:center; gap:1.5rem;">
             <a href="https://github.com/Sameer-achara" target="_blank" style="color:var(--text-secondary); text-decoration:none; transition:color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'"><i class="fab fa-github" style="margin-right:0.4rem;"></i>GitHub</a>
             <a href="https://www.linkedin.com/in/sameer-achara-9a894b3ba/" target="_blank" style="color:var(--text-secondary); text-decoration:none; transition:color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'"><i class="fab fa-linkedin-in" style="margin-right:0.4rem;"></i>LinkedIn</a>
-            <a href="Sameer_Achara_Resume_updated.pdf" target="_blank" style="color:var(--text-secondary); text-decoration:none; transition:color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'"><i class="fas fa-file-alt" style="margin-right:0.4rem;"></i>Resume</a>
+            <a href="Sam_Achara_Resume_Updated.docx.pdf" target="_blank" style="color:var(--text-secondary); text-decoration:none; transition:color 0.3s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'"><i class="fas fa-file-alt" style="margin-right:0.4rem;"></i>Resume</a>
         </div>
     </footer>
     <div class="modal"></div>
